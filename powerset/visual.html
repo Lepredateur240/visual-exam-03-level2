@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Powerset Debugger - Analyse Récursive</title>
+    <style>
+        :root { 
+            --bg: #0d1117; --panel: #161b22; --text: #c9d1d9;
+            --primary: #58a6ff; --accent: #238636; --fail: #f85149;
+            --slider-track: #30363d; --slider-thumb: #58a6ff;
+        }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); margin: 0; color: var(--text); display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+        .toolbar { background: #010409; padding: 12px 25px; display: flex; gap: 15px; align-items: center; border-bottom: 1px solid #30363d; }
+        .main-layout { display: flex; flex: 1; overflow: hidden; }
+
+        /* Left Panel: Code & Diagnostic */
+        .left-panel { width: 45%; display: flex; flex-direction: column; border-right: 1px solid #30363d; background: #010409; }
+        .code-panel { flex: 1; padding: 20px; font-family: 'Consolas', monospace; font-size: 11px; overflow-y: auto; line-height: 1.5; }
+        .diagnostic-panel { height: 110px; background: #0d1117; border-top: 2px solid var(--primary); padding: 15px; font-size: 13px; color: #adbac7; }
+        
+        .code-line { display: block; white-space: pre; padding: 1px 10px; border-left: 3px solid transparent; color: #8b949e; }
+        .active-line { background: rgba(88, 166, 255, 0.15); border-left-color: var(--primary); color: #fff; font-weight: bold; }
+        .keyword { color: #ff7b72; } .func { color: #d2a8ff; } .comment { color: #8b949e; font-style: italic; }
+
+        /* Central Panel: Visualisation */
+        .sim-panel { flex: 1; padding: 20px; display: flex; flex-direction: column; align-items: center; background: var(--panel); position: relative; }
+        .target-circle { width: 85px; height: 85px; border: 4px solid var(--primary); border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; margin-bottom: 30px; background: #0d1117; box-shadow: 0 0 15px rgba(88, 166, 255, 0.2); }
+        
+        .array-view { display: flex; gap: 12px; margin-bottom: 30px; flex-wrap: wrap; justify-content: center; }
+        .box { width: 45px; height: 45px; border: 2px solid #30363d; display: flex; align-items: center; justify-content: center; border-radius: 6px; font-weight: bold; position: relative; transition: 0.2s; }
+        .box.active { border-color: var(--primary); background: rgba(88, 166, 255, 0.1); transform: scale(1.1); }
+        .box.included { background: var(--accent); color: white; border-color: #2ea043; }
+        .box.excluded { opacity: 0.3; text-decoration: line-through; border-color: #444; }
+
+        .timeline-box { width: 90%; background: #0d1117; padding: 15px; border-radius: 8px; border: 1px solid #30363d; display: none; text-align: center; margin-top: auto; }
+        
+        /* Sidebar */
+        .solutions-sidebar { width: 230px; background: #010409; border-left: 1px solid #30363d; padding: 15px; overflow-y: auto; }
+        .sol-card { background: #21262d; padding: 10px; margin-bottom: 8px; border-radius: 6px; cursor: pointer; border: 1px solid #333; font-family: monospace; font-size: 12px; text-align: center; }
+        .sol-card:hover { border-color: var(--primary); }
+        .sol-card.active { border-color: #238636; background: #121d13; }
+
+        input[type=range] { -webkit-appearance: none; width: 100%; height: 6px; background: var(--slider-track); border-radius: 3px; }
+        input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; height: 16px; width: 16px; background: var(--slider-thumb); border-radius: 50%; cursor: pointer; border: 2px solid #0d1117; }
+        .btn { padding: 8px 14px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 11px; color: white; }
+    </style>
+</head>
+<body>
+
+<div class="toolbar">
+    <strong>POWERTARGET DEBUGGER</strong>
+    <input type="text" id="numsInput" value="5, 5, 0, 10" style="width: 100px; background:#0d1117; color:#fff; border:1px solid #30363d; padding:4px;">
+    <span>Cible:</span>
+    <input type="number" id="targetInput" value="10" style="width: 45px; background:#0d1117; color:#fff; border:1px solid #30363d; padding:4px;">
+    <button class="btn" style="background:#238636" id="startBtn" onclick="startSim()">Démarrer</button>
+    <button class="btn" style="background:#d29922" onclick="manualNext()">Pas à Pas</button>
+    <button class="btn" style="background:#da3633" onclick="handleStop()">STOP / RESET</button>
+    <div style="margin-left: auto; display: flex; align-items: center; gap: 10px; font-size: 12px;">
+        <span>Vitesse :</span>
+        <input type="range" id="speedRange" min="50" max="1200" value="400" style="width:100px;">
+    </div>
+</div>
+
+<div class="main-layout">
+    <div class="left-panel">
+        <div class="code-panel">
+<span class="code-line" id="L1"><span class="keyword">void</span> <span class="func">find_combinations</span>(<span class="keyword">int</span> *set, <span class="keyword">int</span> sz, <span class="keyword">int</span> target, <span class="keyword">int</span> idx, <span class="keyword">int</span> *tmp, <span class="keyword">int</span> tmp_sz) {</span>
+<span class="code-line" id="L3">    <span class="keyword">if</span> (idx == sz) {</span>
+<span class="code-line" id="L4">        <span class="keyword">if</span> (target == 0) {</span>
+<span class="code-line" id="L5">            <span class="func">printf</span>(<span style="color:#a5d6ff">"Solution found\n"</span>);</span>
+<span class="code-line" id="L6">        }</span>
+<span class="code-line" id="L7">        <span class="keyword">return</span>;</span>
+<span class="code-line" id="L8">    }</span>
+<span class="code-line" id="L9">    <span class="comment">// OPTION 1 : On inclut l'élément actuel</span></span>
+<span class="code-line" id="L10">    tmp[tmp_sz] = set[idx];</span>
+<span class="code-line" id="L11">    <span class="func">find_combinations</span>(set, sz, target - set[idx], idx + 1, tmp, tmp_sz + 1);</span>
+<span class="code-line"></span>
+<span class="code-line" id="L12">    <span class="comment">// OPTION 2 : On n'inclut pas l'élément actuel</span></span>
+<span class="code-line" id="L13">    <span class="func">find_combinations</span>(set, sz, target, idx + 1, tmp, tmp_sz);</span>
+<span class="code-line" id="L14">}</span>
+        </div>
+        <div class="diagnostic-panel" id="diagBox">
+            <strong style="color:var(--primary)">Diagnostic :</strong><br>
+            <span id="diagText">Initialisation...</span>
+        </div>
+    </div>
+
+    <div class="sim-panel">
+        <div class="target-circle">
+            <span style="font-size: 10px; color: #8b949e;">RESTE</span>
+            <b id="remainingTarget" style="font-size: 22px;">0</b>
+        </div>
+        <div class="array-view" id="arrayContainer"></div>
+        <div id="replayUI" class="timeline-box">
+            <div id="stepCounter" style="font-size:10px; color:var(--primary); margin-bottom:5px;">Étape 0</div>
+            <input type="range" id="replaySlider" min="0" value="0" oninput="showTraceStep(this.value)">
+        </div>
+        <p id="status" style="margin-top: 20px; font-weight: bold; color: var(--primary);"></p>
+    </div>
+
+    <div class="solutions-sidebar" id="solSide">
+        <h4 style="margin:0 0 15px 0; font-size: 14px;">Solutions (Uniques)</h4>
+        <div id="solList"></div>
+    </div>
+</div>
+
+<script>
+    let set = [];
+    let isRunning = false;
+    let stopSignal = false;
+    let isAuto = true;
+    let stepResolver = null;
+    let currentTrace = [];
+    let allTraces = [];
+    let choices = [];
+    let knownSols = new Set();
+
+    const explanations = {
+        'L1': (s) => `Appel récursif (index ${s.idx}). Cible restante : ${s.target}`,
+        'L3': (s) => `Vérification : sommes-nous arrivés à la fin du tableau (${s.idx} == ${set.length}) ?`,
+        'L4': (s) => s.target === 0 ? `✅ SUCCÈS : La somme est parfaite !` : `❌ ÉCHEC : La somme finale est ${s.target}.`,
+        'L10': (s) => `Action : On AJOUTE ${set[s.idx]} au sous-ensemble actuel.`,
+        'L11': (s) => `Récursion : On retire ${set[s.idx]} de la cible (${s.target} → ${s.target - set[s.idx]}).`,
+        'L12': (s) => `Action : On REJETTE ${set[s.idx]} pour explorer une autre branche.`,
+        'L13': (s) => `Récursion : On garde la même cible (${s.target}) pour l'élément suivant.`
+    };
+
+    function manualNext() {
+        isAuto = false;
+        if (stepResolver) { const r = stepResolver; stepResolver = null; r(); }
+        else if (!isRunning) startSim();
+    }
+
+    function handleStop() {
+        if (isRunning) {
+            stopSignal = true; isRunning = false;
+            document.getElementById('status').innerText = "Arrêté (Solutions gardées).";
+            document.getElementById('startBtn').disabled = false;
+        } else {
+            location.reload();
+        }
+    }
+
+    async function wait(lineId, vars) {
+        if (stopSignal) throw "STOP";
+        const step = { lineId, target: vars.target, idx: vars.idx, choices: [...choices] };
+        currentTrace.push(step);
+        
+        highlightLine(lineId);
+        updateUI(step);
+        document.getElementById('diagText').innerText = explanations[lineId] ? explanations[lineId](step) : "...";
+
+        if (!isAuto) return new Promise(resolve => { stepResolver = resolve; });
+        await new Promise(r => setTimeout(r, document.getElementById('speedRange').value));
+    }
+
+    function highlightLine(id) {
+        document.querySelectorAll('.code-line').forEach(l => l.classList.remove('active-line'));
+        const el = document.getElementById(id);
+        if (el) el.classList.add('active-line');
+    }
+
+    async function findCombinations(target, idx) {
+        await wait('L1', {target, idx});
+        await wait('L3', {target, idx});
+        
+        if (idx === set.length) {
+            await wait('L4', {target, idx});
+            if (target === 0) {
+                const res = set.filter((_, i) => choices[i] === 'IN').sort().join(',');
+                if (!knownSols.has(res)) {
+                    knownSols.add(res);
+                    addSol(allTraces.length, res || 'Ensemble Vide');
+                    allTraces.push([...currentTrace]);
+                }
+            }
+            await wait('L7', {target, idx});
+            return;
+        }
+
+        // OPTION 1: INCLUDE
+        await wait('L10', {target, idx});
+        choices[idx] = 'IN';
+        await wait('L11', {target, idx});
+        await findCombinations(target - set[idx], idx + 1);
+
+        // OPTION 2: EXCLUDE
+        choices[idx] = 'OUT';
+        await wait('L12', {target, idx});
+        await wait('L13', {target, idx});
+        await findCombinations(target, idx + 1);
+        
+        choices[idx] = null;
+    }
+
+    function updateUI(s) {
+        document.getElementById('remainingTarget').innerText = s.target;
+        const container = document.getElementById('arrayContainer');
+        container.innerHTML = '';
+        set.forEach((val, i) => {
+            const box = document.createElement('div');
+            box.className = 'box';
+            if (i === s.idx) box.classList.add('active');
+            if (s.choices[i] === 'IN') box.classList.add('included');
+            if (s.choices[i] === 'OUT') box.classList.add('excluded');
+            box.innerText = val;
+            container.appendChild(box);
+        });
+    }
+
+    function addSol(idx, s) {
+        const list = document.getElementById('solList');
+        const card = document.createElement('div');
+        card.className = 'sol-card';
+        card.innerHTML = `{ ${s} }`;
+        card.onclick = () => {
+            document.getElementById('replayUI').style.display = 'block';
+            window.activeTrace = allTraces[idx];
+            document.getElementById('replaySlider').max = window.activeTrace.length - 1;
+            document.getElementById('replaySlider').value = 0;
+            showTraceStep(0);
+        };
+        list.appendChild(card);
+    }
+
+    function showTraceStep(v) {
+        const step = window.activeTrace[v];
+        highlightLine(step.lineId);
+        updateUI(step);
+        document.getElementById('diagText').innerText = explanations[step.lineId](step);
+        document.getElementById('stepCounter').innerText = `Étape ${v}`;
+    }
+
+    async function startSim() {
+        if (isRunning) return;
+        isRunning = true; stopSignal = false; isAuto = true;
+        set = document.getElementById('numsInput').value.split(',').map(n => parseInt(n.trim()));
+        let t = parseInt(document.getElementById('targetInput').value);
+        choices = new Array(set.length).fill(null);
+        currentTrace = []; allTraces = []; knownSols.clear();
+        document.getElementById('solList').innerHTML = "";
+        document.getElementById('startBtn').disabled = true;
+        document.getElementById('status').innerText = "Simulation...";
+        try { await findCombinations(t, 0); document.getElementById('status').innerText = "Terminé."; } 
+        catch (e) { console.log("Stopped"); }
+        isRunning = false; document.getElementById('startBtn').disabled = false;
+    }
+</script>
+</body>
+</html>

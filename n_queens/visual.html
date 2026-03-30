@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>N-Queens Debugger - Analyse Logique</title>
+    <style>
+        :root { 
+            --bg: #0d1117; --panel: #161b22; --text: #c9d1d9;
+            --primary: #58a6ff; --accent: #f85149; --ghost: #2f81f7;
+            --slider-track: #f0f6fc; --slider-thumb: #0d1117;
+        }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); margin: 0; color: var(--text); display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+        .toolbar { background: #010409; padding: 12px 25px; display: flex; gap: 15px; align-items: center; border-bottom: 1px solid #30363d; }
+        .main-layout { display: flex; flex: 1; overflow: hidden; }
+
+        /* Code & Diagnostic */
+        .left-panel { width: 40%; display: flex; flex-direction: column; border-right: 1px solid #30363d; background: #010409; }
+        .code-panel { flex: 1; padding: 20px; font-family: 'Consolas', monospace; font-size: 12px; overflow-y: auto; }
+        .diagnostic-panel { height: 120px; background: #0d1117; border-top: 2px solid var(--primary); padding: 15px; color: #adbac7; font-size: 13px; line-height: 1.4; }
+        
+        .code-line { display: block; white-space: pre; padding: 1px 10px; border-left: 3px solid transparent; color: #8b949e; }
+        .active-line { background: rgba(88, 166, 255, 0.15); border-left-color: var(--primary); color: #fff; font-weight: bold; }
+        .keyword { color: #ff7b72; } .func { color: #d2a8ff; }
+
+        /* Board */
+        .sim-panel { flex: 1; padding: 20px; display: flex; flex-direction: column; align-items: center; background: var(--panel); }
+        #chessboard { display: grid; border: 4px solid #30363d; background: #0d1117; margin-bottom: 20px; }
+        .cell { width: 45px; height: 45px; display: flex; align-items: center; justify-content: center; font-size: 28px; }
+        .white { background: #21262d; } .black { background: #161b22; }
+        
+        .queen { color: var(--accent); text-shadow: 0 0 8px rgba(248, 81, 73, 0.5); }
+        .queen-ghost { color: var(--ghost); opacity: 0.7; animation: pulse 0.8s infinite; }
+        .cell-check { background: rgba(241, 196, 15, 0.3) !important; outline: 2px solid #f1c40f; z-index: 10; }
+
+        @keyframes pulse { 0% { transform: scale(0.85); } 50% { transform: scale(1.05); } 100% { transform: scale(0.85); } }
+
+        .timeline-box { width: 90%; background: #0d1117; padding: 15px; border-radius: 8px; border: 1px solid #30363d; display: none; text-align: center; }
+        .solutions-sidebar { width: 220px; background: #010409; border-left: 1px solid #30363d; padding: 15px; overflow-y: auto; }
+        .sol-card { background: #21262d; padding: 10px; margin-bottom: 8px; border-radius: 6px; cursor: pointer; border: 1px solid #333; font-size: 11px; transition: 0.2s; }
+        .sol-card:hover { border-color: var(--primary); }
+        .sol-card.active { border-color: #238636; background: #121d13; }
+
+        input[type=range] { -webkit-appearance: none; background: var(--slider-track); height: 6px; border-radius: 3px; cursor: pointer; }
+        input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; height: 16px; width: 16px; background: var(--slider-thumb); border-radius: 50%; border: 2px solid var(--primary); }
+        .btn { padding: 8px 14px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 11px; color: white; }
+    </style>
+</head>
+<body>
+
+<div class="toolbar">
+    <strong>N-QUEENS DIAGNOSTIC</strong>
+    <input type="number" id="nInput" value="4" min="4" max="8" style="width: 40px; background: #0d1117; color: #fff; border: 1px solid #30363d;">
+    <button class="btn" style="background:#238636" id="startBtn" onclick="startSim()">Démarrer</button>
+    <button class="btn" style="background:#d29922" onclick="manualNext()">Pas à Pas</button>
+    <button class="btn" style="background:#da3633" onclick="stopEverything()">Arrêter</button>
+    <div style="margin-left: auto; display: flex; align-items: center; gap: 10px; font-size: 12px;">
+        <span>Vitesse :</span>
+        <input type="range" id="speedRange" min="50" max="1000" value="350">
+    </div>
+</div>
+
+<div class="main-layout">
+    <div class="left-panel">
+        <div class="code-panel" id="codeArea">
+<span class="code-line" id="L1"><span class="keyword">void</span> <span class="func">solve</span>(<span class="keyword">int</span> *board, <span class="keyword">int</span> col, <span class="keyword">int</span> n) {</span>
+<span class="code-line" id="L2">    <span class="keyword">if</span> (col == n) {</span>
+<span class="code-line" id="L3">        print_solution(board, n);</span>
+<span class="code-line" id="L4">        <span class="keyword">return</span>;</span>
+<span class="code-line" id="L5">    }</span>
+<span class="code-line" id="L6">    <span class="keyword">int</span> row = 0;</span>
+<span class="code-line" id="L7">    <span class="keyword">while</span> (row < n) {</span>
+<span class="code-line" id="L8">        <span class="keyword">if</span> (<span class="func">is_safe</span>(board, col, row)) {</span>
+<span class="code-line" id="L9">            board[col] = row;</span>
+<span class="code-line" id="L10">            <span class="func">solve</span>(board, col + 1, n);</span>
+<span class="code-line" id="L11">        }</span>
+<span class="code-line" id="L12">        row++;</span>
+<span class="code-line" id="L13">    }</span>
+<span class="code-line" id="L14">}</span>
+<br>
+<span class="code-line" id="LS1"><span class="keyword">int</span> <span class="func">is_safe</span>(<span class="keyword">int</span> *board, <span class="keyword">int</span> col, <span class="keyword">int</span> row) {</span>
+<span class="code-line" id="LS2">    <span class="keyword">int</span> i = 0;</span>
+<span class="code-line" id="LS3">    <span class="keyword">while</span> (i < col) {</span>
+<span class="code-line" id="LS6">        <span class="keyword">if</span> (board[i] == row || abs(board[i]-row) == col-i)</span>
+<span class="code-line" id="LS7">            <span class="keyword">return</span> 0;</span>
+<span class="code-line" id="LS8">        i++;</span>
+<span class="code-line" id="LS9">    }</span>
+<span class="code-line" id="LS10">    <span class="keyword">return</span> 1;</span>
+<span class="code-line" id="LS11">}</span>
+        </div>
+        <div class="diagnostic-panel" id="diagBox">
+            <strong style="color:var(--primary)">Diagnostic :</strong><br>
+            <span id="diagText">Prêt pour l'analyse...</span>
+        </div>
+    </div>
+
+    <div class="sim-panel">
+        <div id="chessboard"></div>
+        <div class="timeline-box" id="replayUI">
+            <input type="range" id="replaySlider" min="0" value="0" style="width: 100%;" oninput="showTraceStep(this.value)">
+            <div id="stepCounter" style="font-size:10px; margin-top:5px; color:#555;">Étape 0</div>
+        </div>
+        <p id="status" style="margin-top: 15px; font-size: 14px; color: var(--primary); font-weight:bold;">Système prêt.</p>
+    </div>
+
+    <div class="solutions-sidebar" id="solSide">
+        <h4 style="margin:0 0 15px 0; font-size: 14px;">Solutions trouvées</h4>
+    </div>
+</div>
+
+<script>
+    let nSize = 4;
+    let boardState = [];
+    let isAuto = false;
+    let isRunning = false;
+    let stopSignal = false;
+    let stepResolver = null;
+    let allTraces = [];
+    let currentTrace = [];
+
+    const explanations = {
+        'L1': (s) => `Entrée dans solve pour la colonne ${s.col}.`,
+        'L2': (s) => `Vérification : toutes les colonnes sont-elles remplies ?`,
+        'L3': (s) => `Succès ! On a placé ${nSize} reines. Enregistrement de la solution.`,
+        'L6': (s) => `On commence à tester les lignes pour la colonne ${s.col} à partir de row=0.`,
+        'L7': (s) => `Boucle while : on teste la ligne ${s.row} sur la colonne ${s.col}.`,
+        'L8': (s) => `Appel à is_safe pour vérifier si la position (${s.col}, ${s.row}) est valide.`,
+        'L9': (s) => `Position valide ! On place la reine définitivement en (${s.col}, ${s.row}).`,
+        'L10': (s) => `Récursion : on passe à la colonne suivante (${s.col + 1}).`,
+        'L12': (s) => `Échec ou retour : on incrémente row pour tester la ligne suivante.`,
+        'LS1': (s) => `Début des tests de sécurité pour la nouvelle reine bleue.`,
+        'LS2': (s) => `On va comparer avec les reines des colonnes précédentes (i=0).`,
+        'LS3': (s) => `Comparaison avec la reine de la colonne ${s.checkingIdx}...`,
+        'LS6': (s) => `Vérification ligne et diagonale contre la reine en col ${s.checkingIdx}.`,
+        'LS7': (s) => `CONFLIT ! La reine en col ${s.checkingIdx} bloque cette position.`,
+        'LS10': (s) => `Aucun conflit trouvé après vérification de toutes les reines précédentes.`,
+    };
+
+    function manualNext() {
+        isAuto = false;
+        if (stepResolver) { const r = stepResolver; stepResolver = null; r(); }
+        else if (!isRunning) startSim();
+    }
+
+    function stopEverything() {
+        stopSignal = true; isRunning = false;
+        if (stepResolver) stepResolver();
+        document.getElementById('startBtn').disabled = false;
+    }
+
+    async function wait(lineId, testing = null, checkingIdx = -1, vars = {}) {
+        if (stopSignal) throw "STOP";
+        const step = { lineId, board: [...boardState], testing, checkingIdx, ...vars };
+        currentTrace.push(step);
+        
+        highlightLine(lineId);
+        updateUI(step.board, step.testing, step.checkingIdx);
+        updateDiagnostic(step);
+
+        if (!isAuto) return new Promise(resolve => { stepResolver = resolve; });
+        await new Promise(r => setTimeout(r, document.getElementById('speedRange').value));
+    }
+
+    function updateDiagnostic(step) {
+        const text = explanations[step.lineId] ? explanations[step.lineId](step) : "...";
+        document.getElementById('diagText').innerText = text;
+    }
+
+    function highlightLine(id) {
+        document.querySelectorAll('.code-line').forEach(l => l.classList.remove('active-line'));
+        const el = document.getElementById(id);
+        if (el) el.classList.add('active-line');
+    }
+
+    async function checkSafe(col, row) {
+        await wait('LS1', {col, row});
+        let i = 0;
+        await wait('LS2', {col, row});
+        while (i < col) {
+            await wait('LS3', {col, row}, i);
+            await wait('LS6', {col, row}, i);
+            let prevRow = boardState[i];
+            if (prevRow == row || Math.abs(prevRow - row) == (col - i)) {
+                await wait('LS7', {col, row}, i);
+                return false;
+            }
+            await wait('LS8', {col, row}, i);
+            i++;
+        }
+        await wait('LS10', {col, row});
+        return true;
+    }
+
+    async function solve(col) {
+        await wait('L1', {col});
+        if (col === nSize) {
+            await wait('L3', {col});
+            allTraces.push([...currentTrace]);
+            addSolutionCard(allTraces.length - 1);
+            return;
+        }
+        await wait('L6', {col});
+        let row = 0;
+        while (row < nSize) {
+            await wait('L7', {col, row});
+            if (await checkSafe(col, row)) {
+                await wait('L8', {col, row});
+                boardState[col] = row;
+                await wait('L9', {col, row});
+                await wait('L10', {col, row});
+                await solve(col + 1);
+            }
+            await wait('L12', {col, row});
+            boardState[col] = -1;
+            row++;
+        }
+    }
+
+    function updateUI(state, testing = null, checkingIdx = -1) {
+        const board = document.getElementById('chessboard');
+        board.innerHTML = '';
+        board.style.gridTemplateColumns = `repeat(${nSize}, 45px)`;
+        for (let r = 0; r < nSize; r++) {
+            for (let c = 0; c < nSize; c++) {
+                const cell = document.createElement('div');
+                cell.className = `cell ${(r+c)%2===0?'white':'black'}`;
+                if (state[c] === r) {
+                    cell.innerHTML = '<span class="queen">♛</span>';
+                    if (c === checkingIdx) cell.classList.add('cell-check');
+                } else if (testing && testing.col === c && testing.row === r) {
+                    cell.innerHTML = '<span class="queen queen-ghost">♛</span>';
+                }
+                board.appendChild(cell);
+            }
+        }
+    }
+
+    function addSolutionCard(idx) {
+        const side = document.getElementById('solSide');
+        const card = document.createElement('div');
+        card.className = 'sol-card';
+        card.innerHTML = `<strong>Solution #${idx + 1}</strong><br>Analyse de la trace`;
+        card.onclick = () => {
+            const tr = allTraces[idx];
+            document.getElementById('replayUI').style.display = 'block';
+            document.getElementById('replaySlider').max = tr.length - 1;
+            document.getElementById('replaySlider').value = 0;
+            window.activeReplay = tr;
+            showTraceStep(0);
+        };
+        side.appendChild(card);
+    }
+
+    function showTraceStep(v) {
+        const step = window.activeReplay[v];
+        highlightLine(step.lineId);
+        updateUI(step.board, step.testing, step.checkingIdx);
+        updateDiagnostic(step);
+        document.getElementById('stepCounter').innerText = `Étape ${v}`;
+    }
+
+    async function startSim() {
+        if (isRunning) return;
+        isRunning = true; isAuto = true; stopSignal = false;
+        nSize = parseInt(document.getElementById('nInput').value);
+        boardState = new Array(nSize).fill(-1);
+        currentTrace = []; allTraces = [];
+        document.getElementById('solSide').innerHTML = '<h4>Solutions</h4>';
+        document.getElementById('startBtn').disabled = true;
+        try { await solve(0); document.getElementById('status').innerText = "Simulation terminée."; } 
+        catch (e) { document.getElementById('status').innerText = "Simulation arrêtée."; }
+        isRunning = false; document.getElementById('startBtn').disabled = false;
+    }
+</script>
+</body>
+</html>

@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Permutations - Debugger Avancé</title>
+    <style>
+        :root { 
+            --bg: #0d1117; --panel: #161b22; --text: #c9d1d9;
+            --primary: #58a6ff; --accent: #d2a8ff; --move: #f0883e;
+            --slider-track: #30363d; --slider-thumb: #58a6ff;
+        }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); margin: 0; color: var(--text); display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+        .toolbar { background: #010409; padding: 12px 25px; display: flex; gap: 15px; align-items: center; border-bottom: 1px solid #30363d; }
+        .main-layout { display: flex; flex: 1; overflow: hidden; }
+
+        /* Left Panel */
+        .left-panel { width: 45%; display: flex; flex-direction: column; border-right: 1px solid #30363d; background: #010409; }
+        .code-panel { flex: 1; padding: 20px; font-family: 'Consolas', monospace; font-size: 11px; overflow-y: auto; line-height: 1.5; }
+        .diagnostic-panel { height: 110px; background: #0d1117; border-top: 2px solid var(--primary); padding: 15px; font-size: 13px; color: #adbac7; }
+        
+        .code-line { display: block; white-space: pre; padding: 1px 10px; border-left: 3px solid transparent; color: #8b949e; }
+        .active-line { background: rgba(88, 166, 255, 0.15); border-left-color: var(--primary); color: #fff; font-weight: bold; }
+        .keyword { color: #ff7b72; } .func { color: #d2a8ff; } .comment { color: #8b949e; font-style: italic; }
+
+        /* Sim Panel */
+        .sim-panel { flex: 1; padding: 20px; display: flex; flex-direction: column; align-items: center; background: var(--panel); position: relative; }
+        .string-display { display: flex; gap: 10px; margin: 40px 0; }
+        .char-box { width: 50px; height: 60px; background: #21262d; border: 2px solid #30363d; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: bold; transition: all 0.2s; }
+        .char-box.fixed { background: #121d13; border-color: #238636; color: #7ee787; }
+        .char-box.active { border-color: var(--primary); box-shadow: 0 0 15px rgba(88, 166, 255, 0.3); transform: scale(1.1); }
+        .char-box.moving { border-color: var(--move); color: var(--move); transform: translateY(-10px); }
+
+        .timeline-box { width: 90%; background: #0d1117; padding: 15px; border-radius: 8px; border: 1px solid #30363d; display: none; text-align: center; margin-top: auto; }
+        
+        /* Sidebar */
+        .solutions-sidebar { width: 220px; background: #010409; border-left: 1px solid #30363d; padding: 15px; overflow-y: auto; }
+        .sol-card { background: #21262d; padding: 10px; margin-bottom: 8px; border-radius: 6px; cursor: pointer; border: 1px solid #333; font-family: monospace; font-size: 14px; text-align: center; }
+        .sol-card:hover { border-color: var(--primary); }
+        .sol-card.active { border-color: #238636; background: #121d13; }
+
+        input[type=range] { -webkit-appearance: none; width: 100%; height: 6px; background: var(--slider-track); border-radius: 3px; }
+        input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; height: 16px; width: 16px; background: var(--slider-thumb); border-radius: 50%; cursor: pointer; border: 2px solid #0d1117; }
+        .btn { padding: 8px 14px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 11px; color: white; transition: 0.2s; }
+        .btn:disabled { opacity: 0.3; cursor: not-allowed; }
+    </style>
+</head>
+<body>
+
+<div class="toolbar">
+    <strong>PERMUTE DEBUGGER 2.0</strong>
+    <input type="text" id="strInput" value="ABC" maxlength="5" style="width: 70px; background:#0d1117; color:#fff; border:1px solid #333; padding:4px; text-transform: uppercase;">
+    <button class="btn" style="background:#238636" id="startBtn" onclick="startSim()">Démarrer</button>
+    <button class="btn" style="background:#d29922" id="stepBtn" onclick="manualNext()">Pas à Pas</button>
+    <button class="btn" style="background:#da3633" id="stopBtn" onclick="handleStop()">STOP / RESET</button>
+    <div style="margin-left: auto; display: flex; align-items: center; gap: 10px; font-size: 12px;">
+        <span>Vitesse :</span>
+        <input type="range" id="speedRange" min="50" max="1200" value="400" style="width:100px;">
+    </div>
+</div>
+
+<div class="main-layout">
+    <div class="left-panel">
+        <div class="code-panel" id="codeArea">
+<span class="code-line" id="L1"><span class="keyword">void</span> <span class="func">solve_permutations</span>(<span class="keyword">char</span> *str, <span class="keyword">int</span> start, <span class="keyword">int</span> end) {</span>
+<span class="code-line" id="L2">    <span class="keyword">if</span> (start == end) {</span>
+<span class="code-line" id="L3">        <span class="func">puts</span>(str);</span>
+<span class="code-line" id="L4">        <span class="keyword">return</span>;</span>
+<span class="code-line" id="L5">    }</span>
+<span class="code-line" id="L6">    <span class="keyword">int</span> i = start;</span>
+<span class="code-line" id="L7">    <span class="keyword">while</span> (i <= end) {</span>
+<span class="code-line" id="L8">        <span class="func">rotate_right</span>(str, start, i);</span>
+<span class="code-line" id="L9">        <span class="func">solve_permutations</span>(str, start + 1, end);</span>
+<span class="code-line" id="L10">        <span class="func">rotate_left</span>(str, start, i);</span>
+<span class="code-line" id="L11">        i++;</span>
+<span class="code-line" id="L12">    }</span>
+<span class="code-line" id="L13">}</span>
+        </div>
+        <div class="diagnostic-panel" id="diagBox">
+            <strong style="color:var(--primary)">Diagnostic :</strong><br>
+            <span id="diagText">Initialisation...</span>
+        </div>
+    </div>
+
+    <div class="sim-panel">
+        <div class="string-display" id="charContainer"></div>
+        <div id="replayUI" class="timeline-box">
+            <div id="stepCounter" style="font-size:10px; color:var(--primary); margin-bottom:5px;">Étape 0</div>
+            <input type="range" id="replaySlider" min="0" value="0" oninput="showTraceStep(this.value)">
+        </div>
+        <p id="status" style="margin-top: 20px; font-weight: bold; color: var(--primary);"></p>
+    </div>
+
+    <div class="solutions-sidebar" id="solSide">
+        <h4 style="margin:0 0 15px 0; font-size: 14px;">Solutions</h4>
+        <div id="solList"></div>
+    </div>
+</div>
+
+<script>
+    let isRunning = false;
+    let stopSignal = false;
+    let isAuto = true;
+    let stepResolver = null;
+    let currentTrace = [];
+    let allTraces = [];
+    let inputStrArr = [];
+
+    const explanations = {
+        'L1': (s) => `Appel solve pour fixer l'index ${s.start}.`,
+        'L2': (s) => `Vérification : sommes-nous au dernier caractère (${s.start} == ${s.end}) ?`,
+        'L3': (s) => `🏁 Solution complète : "${s.str}". Impression sur stdout.`,
+        'L8': (s) => `Rotation Droite : on amène '${s.str[s.i]}' (index ${s.i}) à la position ${s.start}.`,
+        'L9': (s) => `Récursion : On descend d'un niveau pour permuter le reste de la chaîne.`,
+        'L10': (s) => `Rotation Gauche (Backtrack) : on remet '${s.str[s.start]}' à sa position d'origine (${s.i}).`,
+        'L11': (s) => `On incrémente i pour tester le caractère suivant pour la position ${s.start}.`
+    };
+
+    function manualNext() {
+        isAuto = false;
+        if (stepResolver) { const r = stepResolver; stepResolver = null; r(); }
+        else if (!isRunning) startSim();
+    }
+
+    function handleStop() {
+        if (isRunning) {
+            stopSignal = true; isRunning = false;
+            document.getElementById('status').innerText = "Simulation arrêtée.";
+            document.getElementById('startBtn').disabled = false;
+        } else {
+            location.reload();
+        }
+    }
+
+    async function wait(lineId, vars) {
+        if (stopSignal) throw "STOP";
+        const step = { lineId, str: vars.str, start: vars.start, end: vars.end, i: vars.i };
+        currentTrace.push(step);
+        
+        highlightLine(lineId);
+        updateUI(step);
+        document.getElementById('diagText').innerText = explanations[lineId] ? explanations[lineId](step) : "...";
+
+        if (!isAuto) return new Promise(resolve => { stepResolver = resolve; });
+        await new Promise(r => setTimeout(r, document.getElementById('speedRange').value));
+    }
+
+    function highlightLine(id) {
+        document.querySelectorAll('.code-line').forEach(l => l.classList.remove('active-line'));
+        const el = document.getElementById(id);
+        if (el) el.classList.add('active-line');
+    }
+
+    function rotateR(arr, start, i) {
+        let res = [...arr];
+        let tmp = res[i];
+        for (let k = i; k > start; k--) res[k] = res[k-1];
+        res[start] = tmp;
+        return res;
+    }
+
+    async function solve(arr, start, end) {
+        await wait('L1', {str: arr.join(''), start, end, i: start});
+        await wait('L2', {str: arr.join(''), start, end, i: start});
+        
+        if (start === end) {
+            await wait('L3', {str: arr.join(''), start, end, i: start});
+            addSol(allTraces.length, arr.join(''));
+            allTraces.push([...currentTrace]);
+            return;
+        }
+
+        for (let i = start; i <= end; i++) {
+            await wait('L8', {str: arr.join(''), start, end, i});
+            let next = rotateR(arr, start, i);
+            
+            await wait('L9', {str: next.join(''), start, end, i});
+            await solve(next, start + 1, end);
+            
+            await wait('L10', {str: next.join(''), start, end, i});
+            await wait('L11', {str: arr.join(''), start, end, i});
+        }
+    }
+
+    function updateUI(s) {
+        const container = document.getElementById('charContainer');
+        container.innerHTML = '';
+        const chars = s.str.split('');
+        chars.forEach((c, idx) => {
+            const box = document.createElement('div');
+            box.className = 'char-box';
+            if (idx < s.start) box.classList.add('fixed');
+            if (idx === s.start) box.classList.add('active');
+            if (idx === s.i && idx !== s.start) box.classList.add('moving');
+            box.innerText = c;
+            container.appendChild(box);
+        });
+    }
+
+    function addSol(idx, s) {
+        const list = document.getElementById('solList');
+        const card = document.createElement('div');
+        card.className = 'sol-card';
+        card.innerText = s;
+        card.onclick = () => {
+            document.getElementById('replayUI').style.display = 'block';
+            window.activeTrace = allTraces[idx];
+            document.getElementById('replaySlider').max = window.activeTrace.length - 1;
+            document.getElementById('replaySlider').value = 0;
+            showTraceStep(0);
+        };
+        list.appendChild(card);
+    }
+
+    function showTraceStep(v) {
+        const step = window.activeTrace[v];
+        highlightLine(step.lineId);
+        updateUI(step);
+        document.getElementById('diagText').innerText = explanations[step.lineId](step);
+        document.getElementById('stepCounter').innerText = `Étape ${v}`;
+    }
+
+    async function startSim() {
+        if (isRunning) return;
+        isRunning = true; stopSignal = false; isAuto = true;
+        let input = document.getElementById('strInput').value.toUpperCase() || "ABC";
+        let arr = input.split('').sort();
+        currentTrace = []; allTraces = [];
+        document.getElementById('solList').innerHTML = "";
+        document.getElementById('startBtn').disabled = true;
+        document.getElementById('status').innerText = "Simulation en cours...";
+        try { await solve(arr, 0, arr.length - 1); document.getElementById('status').innerText = "Terminé."; } 
+        catch (e) { console.log("Stopped"); }
+        isRunning = false; document.getElementById('startBtn').disabled = false;
+    }
+</script>
+</body>
+</html>
